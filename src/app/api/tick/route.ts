@@ -8,7 +8,8 @@ export const maxDuration = 300;
 function authorised(req: Request): boolean {
   const want = process.env.TICK_SECRET;
   if (!want || want.length < 24) return false; // refuse to run with a missing or weak secret
-  const got = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
+  // GitHub Actions and curl send a bearer token; the Supabase cron job sends x-tick-secret.
+  const got = req.headers.get('x-tick-secret') ?? req.headers.get('authorization')?.replace(/^Bearer\s+/i, '') ?? '';
   const a = Buffer.from(got);
   const b = Buffer.from(want);
   return a.length === b.length && timingSafeEqual(a, b);
