@@ -27,7 +27,6 @@ export function buildDeps(): Deps {
   if (sec) feeds.push(new SecEdgarFeed(`Anchorline paper research ${sec}`));
   feeds.push(
     new RssMacroFeed('fed-press', 'fed', opt('FED_FEED_URL') ?? 'https://www.federalreserve.gov/feeds/press_all.xml', generic),
-    new RssMacroFeed('bls-latest', 'bls', opt('BLS_FEED_URL') ?? 'https://www.bls.gov/feed/bls_latest.rss', generic),
   );
   const cursors = {
     async get(folder: string) { const r = await s.get('kv', { key: `imap_cursor:${folder}` }); return Number((r?.value as { uid?: number } | undefined)?.uid ?? 0); },

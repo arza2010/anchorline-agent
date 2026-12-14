@@ -13,7 +13,8 @@ import { Week } from './Week';
 import { Mind } from './Mind';
 import { Flow } from './Flow';
 import { RuleDiff } from './RuleDiff';
-import { Field } from './Field';
+import { Backdrop } from './Backdrop';
+import { CommandHero } from './Command';
 import { ClockLine, Dial } from './Dial';
 import { useRewound, useTime } from './time';
 import { day, signedPct, signedUsd, usd, when } from './format';
@@ -34,11 +35,11 @@ function Section({ title, nav, lead, children }: { title: string; nav?: string; 
 }
 
 type Fig = { label: string; node: ReactNode; sub?: string };
-function Hero({ d, label, value, deck, deckBig, figs }: { d: DashboardData; label: string; value?: number; deck: string; deckBig?: boolean; figs?: Fig[] }) {
+function Hero({ d, full, label, value, deck, deckBig, figs }: { d: DashboardData; full: DashboardData; label: string; value?: number; deck: string; deckBig?: boolean; figs?: Fig[] }) {
   const t = useTime();
   return (
     <Scrub as="header" mode="leave" varName="--hp" root className="night hero" id="overview" attrs={{ 'data-sec': '', 'data-title': 'Overview' }}>
-      <Field tone="night" />
+      <Backdrop full={full} />
       <div className="wrap hero-in">
         <div className="tags">
           <ClockLine d={d} />
@@ -87,7 +88,7 @@ function Scorecard({ d }: { d: DashboardData }) {
 }
 
 function Waiting({ d }: { d: DashboardData }) {
-  return <Hero d={d} label="Waiting for the first reading" deck={d.sentence} />;
+  return <Hero d={d} full={d} label="Waiting for the first reading" deck={d.sentence} />;
 }
 
 const heroFigs = (d: DashboardData): Fig[] => {
@@ -106,7 +107,7 @@ export function Karthik({ d: live }: { d: DashboardData }) {
   const closed = d.trades.filter((t) => t.status === 'closed');
   return (
     <>
-      {d.account ? <Hero d={d} label="Account value" value={d.account.equity} deck={d.sentence} figs={heroFigs(d)} /> : <Waiting d={d} />}
+      {d.account ? <CommandHero d={d} full={live} /> : <Waiting d={d} />}
       <main>
         <Section title="Account against the S&P 500" nav="Account vs market" lead="Green shading means we were ahead of the market, red means behind. Press and drag across the chart, or use the bar at the bottom, to rewind the whole page to any moment."><Chart d={live} /></Section>
         <Section title="What we hold now" nav="Holdings" lead={d.holdings.length ? `${d.holdings.length} open ${d.holdings.length === 1 ? 'position' : 'positions'}${rewinding ? ' at this moment' : ''}. Each ring shows the time left before it must be sold. Open one to replay the trade.` : 'Everything is in cash.'}>
@@ -116,7 +117,7 @@ export function Karthik({ d: live }: { d: DashboardData }) {
         <Section title="Finished trades" lead={closed.length ? `${closed.length} ${closed.length === 1 ? 'trade' : 'trades'} so far, newest first. Each links to its news story, and each can be replayed.` : undefined}>
           <Ledger rows={closed} d={d} empty="No trade has finished yet. Each one will appear here with its news story, reason and result." />
         </Section>
-        <Section title="What the agent is thinking" nav="Agent's mind" lead="Every ten minutes the agent reads the news and decides. This is its log: what it read, what it bought, and what it passed on and why."><div className="sub">Where every story ended up</div><Flow d={d} /><div className="sub" style={{ marginTop: 56 }}>The log</div><Mind d={d} full={live} /></Section>
+        <Section title="What the agent is thinking" nav="Agent's mind" lead="Every ten minutes the agent reads the news and decides. This is its log: what it read, what it bought, and what it passed on and why."><div className="sub">Where every story ended up</div><Flow d={d} /><div className="sub gap">The log</div><Mind d={d} full={live} /></Section>
         <Section title="Rules by email" nav="Rules by email" lead="Karthik changes the rules by email. Here is each email, and exactly what the system changed because of it."><RuleDiff d={d} /></Section>
         <Section title="Safety limits" lead="The agent cannot cross these lines. They are enforced in code, not left to the AI."><Rails d={d} /></Section>
         <Section title="The pilot week" lead="Each trading day of the pilot, and how long every position was held."><Week d={d} /></Section>
@@ -141,7 +142,7 @@ export function Family({ d: live }: { d: DashboardData }) {
   const recent = d.trades.slice(0, 3);
   return (
     <>
-      <Hero d={d} label="Your family's share" value={f.value}
+      <Hero d={d} full={live} label="Your family's share" value={f.value}
         deck={f.gain >= 0 ? 'Your share of the practice account has grown since the start.' : 'Your share of the practice account is a little lower than at the start.'}
         figs={[
           { label: 'Since the start', node: <Delta v={f.gain} icon={false}>{signedUsd(f.gain)}</Delta>, sub: signedPct(f.gainPct) },
@@ -182,7 +183,7 @@ export function Anand({ d: live }: { d: DashboardData }) {
   if (!d.account) return <Waiting d={d} />;
   return (
     <>
-      <Hero d={d} label="The practice portfolio is worth" value={x.value} deck={x.sentence} deckBig
+      <Hero d={d} full={live} label="The practice portfolio is worth" value={x.value} deck={x.sentence} deckBig
         figs={[
           { label: 'Gain or loss since the start', node: <Delta v={x.gain} icon={false}>{signedUsd(x.gain)}</Delta>, sub: signedPct(x.gainPct) },
           { label: 'The S&P 500 over the same time', node: x.spyPct === null ? 'n/a' : <Delta v={x.spyPct} icon={false}>{signedPct(x.spyPct)}</Delta>, sub: 'the yardstick for the US market' },

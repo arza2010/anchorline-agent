@@ -23,6 +23,25 @@ function Event({ e }: { e: MindEvent }) {
   );
 }
 
+/** The stories passed on in one check can number in the hundreds, so they fold away until asked for. */
+function PassedFold({ events }: { events: MindEvent[] }) {
+  const [open, setOpen] = useState(false);
+  const [cap, setCap] = useState(12);
+  return (
+    <div className="mfold">
+      <button type="button" className="mfold-b" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? 'Hide' : 'Show'} the {events.length} {events.length === 1 ? 'story' : 'stories'} it passed on
+      </button>
+      {open && (
+        <>
+          <ul className="mev-list">{events.slice(0, cap).map((e, k) => <Event key={k} e={e} />)}</ul>
+          {events.length > cap && <button type="button" className="mfold-b" onClick={() => setCap(cap + 40)}>Show {Math.min(40, events.length - cap)} more</button>}
+        </>
+      )}
+    </div>
+  );
+}
+
 /** What the agent saw and did on every check: the audit trail of its thinking, newest first. */
 export function Mind({ d, full }: { d: DashboardData; full: DashboardData }) {
   const [all, setAll] = useState(false);
@@ -58,7 +77,8 @@ export function Mind({ d, full }: { d: DashboardData; full: DashboardData }) {
         ) : (
           <li key={r.m.at} className="mtick">
             <div className="mtick-h"><span className="mtick-t">{when(r.m.at)}</span><span className="small">{r.m.read > 0 ? `${r.m.read} new ${r.m.read === 1 ? 'story' : 'stories'} read` : 'No new stories this time'}{r.m.ok ? '' : ', with errors'}</span></div>
-            <ul className="mev-list">{r.m.events.map((e, k) => <Event key={k} e={e} />)}</ul>
+            {r.m.events.some((e) => e.kind !== 'passed') && <ul className="mev-list">{r.m.events.filter((e) => e.kind !== 'passed').map((e, k) => <Event key={k} e={e} />)}</ul>}
+            {r.m.events.some((e) => e.kind === 'passed') && <PassedFold events={r.m.events.filter((e) => e.kind === 'passed')} />}
           </li>
         ))}
       </ul>

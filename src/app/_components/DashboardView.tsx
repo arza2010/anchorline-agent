@@ -5,7 +5,6 @@ import { AnchorMark, Alert, Help, Search } from './icons';
 import { Tour } from './Tour';
 import { Dock } from './Dock';
 import { Palette } from './Palette';
-import { Field } from './Field';
 import { SectionMenu, SideRail, useSections } from './Rail';
 import { TimeProvider } from './time';
 import { Anand, Family, Karthik } from './Views';
@@ -52,7 +51,6 @@ export function DashboardView({ data, error, initialView }: { data: DashboardDat
 
   return (
     <TimeProvider d={data}>
-      {data && <Field tone="paper" fixed />}
       {data && <SideRail secs={secs} />}
       <div className="bar">
         <div className="wrap bar-in">

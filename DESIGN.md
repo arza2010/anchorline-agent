@@ -100,3 +100,13 @@ Four more features were added on the same base. Each one is drawn from real reco
 - **Jump to anything (Palette.tsx).** Ctrl or Cmd + K, or the slash key, or the "Jump to" button opens a search box for views, sections, days of the week (which rewind the page) and every trade (which switches to Karthik's view, opens the trade, and scrolls to it).
 
 Rules that still hold: nothing loops while idle, there is no reduced-motion handling (explicit product decision), no email address appears on the page, and every number comes from the database.
+
+## Third round: the command centre
+
+The first screen of Karthik's view was one very large number and a paragraph, which read like a letter instead of a dashboard. It is now a command centre (Command.tsx). The cursor-reactive background was removed because it was distracting.
+
+- **Command centre.** Account value with a one-week line that can be pressed or dragged to rewind the whole page. Beside it: a "Last action" card (stock, shares, price, size as a share of the account, the reason, the news link, and a button that opens the trade replay), the day dial, and a card for every holding with its hold-time ring, a small price line against its stop and entry, its profit, and its stop price. Below: six tiles (today, since the start, against the S&P 500, cash, invested, and a countdown to the next check). The countdown is arithmetic on the clock, because checks run on the ten-minute mark.
+- **Background.** The dark top section now shows the account's own recorded equity curve very faintly, with a hairline at each buy and sell. It does not react to the cursor, it draws itself once on load, and it marks the replayed moment when the time machine is rewound. The ruled-paper lines behind the light sections were removed.
+- **Spacing.** One rhythm between sections (64px above and below each rule). Long headlines wrap instead of running off the screen. The agent's log folds the stories it passed on (a single check can read hundreds) behind a "Show the N stories it passed on" button, so the section stays short.
+- **Money strip.** The treemap became a single proportional strip. With one holding and mostly cash, the treemap was a large empty box.
+- **Feeds.** The BLS feed was removed. It returned HTTP 403 on every check and raised a "Needs attention" banner for visitors.

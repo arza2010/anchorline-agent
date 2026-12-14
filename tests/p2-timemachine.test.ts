@@ -106,7 +106,7 @@ describe('P2 agent mind and rule history', () => {
 });
 
 import { sessionsAround, marketLine } from '../src/app/_components/Dial';
-import { squarify } from '../src/app/_components/Money';
+import { strip } from '../src/app/_components/Money';
 import { reasonGroup } from '../src/core/dashboard';
 
 describe('P2 day dial, flow and treemap', () => {
@@ -139,12 +139,14 @@ describe('P2 day dial, flow and treemap', () => {
     expect(reasonGroup('price below minimum')).toBe('Failed a safety check');
   });
 
-  it('P2-MONEY-01 treemap blocks tile the box exactly, with areas in proportion to the money', () => {
-    const vals = [7000, 7000, 6900, 79000];
-    const r = squarify(vals, 0, 0, 760, 310);
-    const area = r.reduce((a, b) => a + b.w * b.h, 0);
-    expect(area).toBeCloseTo(760 * 310, 3);
+  it('P2-MONEY-01 the money strip fills the width exactly, with each block as wide as the money it holds', () => {
+    const vals = [7000, 6900, 86100];
+    const gap = 3;
+    const r = strip(vals, 760, gap);
+    const last = r[r.length - 1];
+    expect(last.x + last.w).toBeCloseTo(760, 6);
+    const usable = 760 - gap * (vals.length - 1);
     const total = vals.reduce((a, b) => a + b, 0);
-    r.forEach((b) => { expect((b.w * b.h) / (760 * 310)).toBeCloseTo(vals[b.i] / total, 6); expect(b.x).toBeGreaterThanOrEqual(-1e-9); expect(b.x + b.w).toBeLessThanOrEqual(760 + 1e-6); expect(b.y + b.h).toBeLessThanOrEqual(310 + 1e-6); });
+    r.forEach((b, i) => { expect(b.w).toBeCloseTo((vals[i] / total) * usable, 6); if (i) expect(b.x).toBeCloseTo(r[i - 1].x + r[i - 1].w + gap, 6); });
   });
 });
