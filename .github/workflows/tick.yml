@@ -1,0 +1,15 @@
+name: tick (backup schedule)
+on:
+  schedule:
+    - cron: '*/10 13-21 * * 1-5' # market hours in UTC; the agent itself checks the Alpaca clock
+  workflow_dispatch: {}
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Call the tick endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          TICK_SECRET: ${{ secrets.TICK_SECRET }}
+        run: |
+          curl --fail --silent --show-error --max-time 120 -X POST -H "Authorization: Bearer ${TICK_SECRET}" "${APP_URL}/api/tick"

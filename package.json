@@ -1,0 +1,42 @@
+{
+  "name": "anchorline-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Anchorline Capital: unattended news-driven PAPER trading agent",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:p0": "vitest run -t \"P0-\"",
+    "test:report": "vitest run --reporter=json --outputFile=test-results/results.json; tsx scripts/results-table.ts",
+    "rehearsal": "tsx scripts/rehearsal.ts",
+    "feeds:check": "tsx scripts/check-feeds.ts",
+    "golive:check": "tsx scripts/golive-check.ts",
+    "live:check": "tsx scripts/live-check.ts",
+    "dry:tick": "tsx scripts/dry-tick.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "fast-xml-parser": "^5.12.1",
+    "imapflow": "^2.12.4",
+    "mailparser": "^3.15.5",
+    "next": "^16.5.1",
+    "nodemailer": "^10.6.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/mailparser": "^3.9.0",
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "type": "module"
+}

@@ -1,0 +1,19 @@
+# secrets: must exist before the first commit (public repo)
+.env
+.env*
+!.env.example
+node_modules
+.next
+out
+coverage
+test-results
+*.log
+.vercel
+.DS_Store
+tsconfig.tsbuildinfo
+next-env.d.ts
+.demo-data
+
+# Contains the pilot address; keep out of git history (test P1-SEC)
+anchorline-build-spec.md
+anchorline-test-plan.md

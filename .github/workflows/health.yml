@@ -1,0 +1,14 @@
+name: health check
+on:
+  schedule:
+    - cron: '*/30 * * * 1-5'
+  workflow_dispatch: {}
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail (and notify) when ticks stop succeeding
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+        run: |
+          curl --fail --silent --show-error --max-time 30 "${APP_URL}/api/health"
