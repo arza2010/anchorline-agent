@@ -60,7 +60,7 @@ export class GmailMailbox implements Mailbox {
   async send(mail: OutMail): Promise<void> {
     const t = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user: this.user, pass: this.appPassword } });
     await t.sendMail({
-      from: this.user, to: mail.to, subject: mail.subject, text: mail.text, messageId: mail.messageId, inReplyTo: mail.inReplyTo ?? undefined,
+      from: this.user, to: mail.to, subject: mail.subject, text: mail.text, ...(mail.html ? { html: mail.html } : {}), messageId: mail.messageId, inReplyTo: mail.inReplyTo ?? undefined,
       headers: { 'X-Anchorline': '1', 'Auto-Submitted': 'auto-generated' },
     });
   }

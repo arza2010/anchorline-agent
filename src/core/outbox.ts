@@ -8,12 +8,22 @@ export function routeRecipient(deps: Deps, wanted: string): string {
   return deps.env.testMode ? deps.env.ownerEmail : wanted;
 }
 
+/**
+ * An HTML version is stored in the same `body` column, after this marker, so the table needs no new column.
+ * The text before the marker is the plain-text version every client can read.
+ */
+export const HTML_MARK = '\n<!--anchorline-html-->\n';
+export const splitBody = (stored: string): { text: string; html: string | null } => {
+  const i = stored.indexOf(HTML_MARK);
+  return i < 0 ? { text: stored, html: null } : { text: stored.slice(0, i), html: stored.slice(i + HTML_MARK.length) };
+};
+
 /** Idempotent: the same id never queues twice. */
-export async function queueMail(deps: Deps, m: { id: string; kind: 'report' | 'reply' | 'alert'; to: string; subject: string; body: string; inReplyTo?: string | null }): Promise<{ queued: boolean; id: string }> {
+export async function queueMail(deps: Deps, m: { id: string; kind: 'report' | 'reply' | 'alert'; to: string; subject: string; body: string; html?: string; inReplyTo?: string | null }): Promise<{ queued: boolean; id: string }> {
   const to = routeRecipient(deps, m.to);
   const subject = deps.env.testMode ? `[TEST] ${m.subject}` : m.subject;
   const r = await deps.store.insert('outbox', {
-    id: m.id, kind: m.kind, to_addr: to, subject, body: m.body, status: 'pending', attempts: 0, last_error: null,
+    id: m.id, kind: m.kind, to_addr: to, subject, body: m.html ? `${m.body}${HTML_MARK}${m.html}` : m.body, status: 'pending', attempts: 0, last_error: null,
     message_id: `<${m.id.replace(/[^A-Za-z0-9._-]/g, '_')}@${hostOf(deps.env.ourAddress)}>`, in_reply_to: m.inReplyTo ?? null,
     created_at: deps.clock.now().toISOString(), sent_at: null,
   });
@@ -35,7 +45,8 @@ export async function flushOutbox(ctx: Ctx): Promise<{ sent: number; failed: num
     } catch { failed++; continue; } // cannot verify: wait rather than risk a duplicate
     await deps.store.update('outbox', { id: row.id }, { status: 'sending', attempts: row.attempts + 1 });
     try {
-      await deps.mail.send({ messageId: row.message_id, to: row.to_addr, subject: row.subject, text: row.body, inReplyTo: row.in_reply_to });
+      const { text, html } = splitBody(row.body);
+      await deps.mail.send({ messageId: row.message_id, to: row.to_addr, subject: row.subject, text, ...(html ? { html } : {}), inReplyTo: row.in_reply_to });
     } catch (e) {
       await deps.store.update('outbox', { id: row.id }, { status: 'pending', last_error: (e as Error).message.slice(0, 200) });
       failed++;

@@ -49,7 +49,7 @@ export interface RawMail {
   attachments: { filename: string; contentType: string; size: number }[];
   inReplyTo: string | null;
 }
-export interface OutMail { messageId: string; to: string; subject: string; text: string; inReplyTo?: string | null }
+export interface OutMail { messageId: string; to: string; subject: string; text: string; html?: string; inReplyTo?: string | null }
 export interface Mailbox {
   /** Candidate mail since the last call. Implementations should pre-filter server-side; the pipeline filters again. */
   fetchNew(): Promise<RawMail[]>;

@@ -5,13 +5,14 @@ import { etDate, hhmmToMinutes, ist } from './time';
 import { flattenDates } from './rules';
 import { queueMail } from './outbox';
 import { getModelStatus } from './model';
+import { renderReportHtml, type ReportView } from './report-html';
 
 const usd = (n: number) => `${n < 0 ? '-' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const pct = (n: number | null) => (n === null ? 'n/a' : `${n >= 0 ? '+' : ''}${n.toFixed(2)}%`);
 
 interface Latest { at: string; equity: number; cash: number; lastEquity: number; positions: { symbol: string; qty: number; price: number; value: number }[] }
 
-export async function composeReport(ctx: Ctx, kind: 'daily' | 'close', forDate: string, sinceIso: string): Promise<{ subject: string; body: string }> {
+export async function composeReport(ctx: Ctx, kind: 'daily' | 'close', forDate: string, sinceIso: string): Promise<{ subject: string; body: string; html: string; view: ReportView }> {
   const { store } = ctx.deps;
   const latest = (await store.get('kv', { key: 'latest_account' }))?.value as Latest | undefined;
   const positions = await store.select('positions');
@@ -27,6 +28,9 @@ export async function composeReport(ctx: Ctx, kind: 'daily' | 'close', forDate: 
   const costToday = (await store.select('model_costs')).filter((c) => c.day === ist(ctx.now).date).reduce((a, c) => a + c.cost_usd, 0);
   const pilotEnd = ctx.cal.lastTradingDayOnOrBefore(ctx.settings.pilotEndDate);
   const L: string[] = [];
+  let account: ReportView['account'] = null;
+  let sinceStart: ReportView['sinceStart'] = null;
+  let noBuyNote: string | null = null;
 
   L.push(kind === 'close' ? `Report after the market close of ${forDate}.` : `Daily report for ${forDate} (India date).`);
   if (ctx.deps.env.testMode) L.push('*** TEST MODE: this is a rehearsal. It was sent to the owner only. ***');
@@ -35,10 +39,12 @@ export async function composeReport(ctx: Ctx, kind: 'daily' | 'close', forDate: 
   if (latest) {
     const first = snaps[0];
     const day = latest.lastEquity ? ((latest.equity / latest.lastEquity) - 1) * 100 : 0;
+    account = { equity: latest.equity, cash: latest.cash, dayPct: day };
     L.push(`Account value ${usd(latest.equity)} (${pct(day)} on the last session). Cash ${usd(latest.cash)}.`);
     if (first) {
       const start = first.equity;
       const spy0 = first.spy_price; const spy1 = [...snaps].reverse().find((s) => s.spy_price)?.spy_price ?? null;
+      sinceStart = { pct: (latest.equity / start - 1) * 100, spyPct: spy0 && spy1 ? (spy1 / spy0 - 1) * 100 : null };
       L.push(`Since the start: ${pct((latest.equity / start - 1) * 100)}${spy0 && spy1 ? ` against SPY ${pct((spy1 / spy0 - 1) * 100)}` : ''}.`);
     }
   } else L.push('No account snapshot yet.');
@@ -69,7 +75,8 @@ export async function composeReport(ctx: Ctx, kind: 'daily' | 'close', forDate: 
     const why = new Set<string>();
     for (const r of runs) { const b = (r.steps as { buys?: { blocked?: string[]; skipped?: unknown[] } }).buys; (b?.blocked ?? []).forEach((x) => why.add(x)); }
     const skipped = (await store.select('news_items', { where: { status: 'skipped' } })).filter((n) => n.created_at >= sinceIso).length;
-    L.push('', `No purchases in this period. ${why.size ? `Reasons: ${[...why].slice(0, 5).join('; ')}.` : skipped ? `${skipped} news item(s) were reviewed and skipped (see the dashboard for each reason).` : 'No qualifying news was found.'}`);
+    noBuyNote = `No purchases in this period. ${why.size ? `Reasons: ${[...why].slice(0, 5).join('; ')}.` : skipped ? `${skipped} news item(s) were reviewed and skipped (see the dashboard for each reason).` : 'No qualifying news was found.'}`;
+    L.push('', noBuyNote);
   }
 
   const problems: string[] = [];
@@ -80,14 +87,24 @@ export async function composeReport(ctx: Ctx, kind: 'daily' | 'close', forDate: 
   L.push('', 'Problems:', ...(problems.length ? problems.map((x) => `- ${x}`) : ['- none']));
   L.push('', `AI cost today: ${usd(costToday)}. Paper trading only: no real money is involved.`);
   const subject = kind === 'close' ? `Anchorline: report after market close ${forDate}` : `Anchorline: daily report ${forDate}`;
-  return { subject, body: L.join('\n') };
+  const view: ReportView = {
+    kind, forDate, testMode: ctx.deps.env.testMode, ordersOff: !ctx.deps.env.ordersEnabled, account, sinceStart,
+    bought: bought.map((p) => ({ symbol: p.symbol, qty: p.entry_qty, price: p.entry_price, reason: p.reason, headline: p.news_headline, source: p.news_source_name, published: p.news_published_at, url: p.news_url, sellBy: p.sell_by })),
+    sold: sold.map((p) => ({ symbol: p.symbol, pnl: p.realized_pnl ?? 0, retPct: p.return_pct, spyPct: p.spy_return_pct, exitReason: p.exit_reason ?? '', boughtFor: p.reason.slice(0, 120), url: p.news_url })),
+    open: open.map((p) => ({ symbol: p.symbol, qty: p.qty, value: latest?.positions.find((x) => x.symbol === p.symbol)?.value ?? null, entryPrice: p.entry_price, sellBy: p.sell_by })),
+    pilotLabel: `14 to ${pilotEnd.slice(8)} December pilot`, pilot, later, rules: describeRules(ctx.settings),
+    emails: emails.map((e) => `${e.folder === 'SPAM' ? '[spam folder] ' : ''}${e.classification}: ${e.summary} (${e.action_taken})`),
+    noBuyNote, problems, costUsd: costToday,
+  };
+  return { subject, body: L.join('\n'), html: renderReportHtml(view), view };
 }
 
 /** Queues the report to the pilot address, plus a separate copy to the owner so they can see exactly what was sent. The copy is skipped when both addresses are the same (test mode). */
-async function queueReport(deps: Ctx['deps'], key: string, c: { subject: string; body: string }): Promise<void> {
-  await queueMail(deps, { id: `report-${key}`, kind: 'report', to: deps.env.reportTo, subject: c.subject, body: c.body });
+async function queueReport(deps: Ctx['deps'], key: string, c: { subject: string; body: string; html: string; view: ReportView }): Promise<void> {
+  await queueMail(deps, { id: `report-${key}`, kind: 'report', to: deps.env.reportTo, subject: c.subject, body: c.body, html: c.html });
   if (deps.env.ownerEmail.toLowerCase() !== deps.env.reportTo.toLowerCase()) {
-    await queueMail(deps, { id: `report-${key}-owner-copy`, kind: 'report', to: deps.env.ownerEmail, subject: c.subject, body: `${c.body}\n\n(This is your copy. The same report was sent to ${deps.env.reportTo}.)` });
+    const note = `This is your copy. The same report was sent to ${deps.env.reportTo}.`;
+    await queueMail(deps, { id: `report-${key}-owner-copy`, kind: 'report', to: deps.env.ownerEmail, subject: c.subject, body: `${c.body}\n\n(${note})`, html: renderReportHtml({ ...c.view, copyNote: note }) });
   }
 }
 
