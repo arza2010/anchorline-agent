@@ -194,11 +194,11 @@ describe('P0 emails', () => {
     await s.tick();
     expect((await settingsOf(s)).reportTimeIST).toBe('18:00');
     await reportsAt(s, '2026-12-14T12:20:00Z'); // 17:50 IST: not yet
-    expect(s.mail.sent.filter((m) => m.subject.includes('daily report'))).toHaveLength(0);
+    expect(s.mail.sent.filter((m) => m.subject.includes('daily report') && m.to === PILOT)).toHaveLength(0);
     await reportsAt(s, '2026-12-14T12:35:00Z'); // 18:05 IST
-    expect(s.mail.sent.filter((m) => m.subject.includes('daily report'))).toHaveLength(1);
+    expect(s.mail.sent.filter((m) => m.subject.includes('daily report') && m.to === PILOT)).toHaveLength(1);
     await reportsAt(s, '2026-12-14T13:35:00Z'); // 19:05 IST: not sent again
-    expect(s.mail.sent.filter((m) => m.subject.includes('daily report'))).toHaveLength(1);
+    expect(s.mail.sent.filter((m) => m.subject.includes('daily report') && m.to === PILOT)).toHaveLength(1);
   });
 
   it('P0-EMAIL-06 forwarded or quoted thread, HTML only, attachment: old quoted text ignored; unreadable content gets a reply', async () => {

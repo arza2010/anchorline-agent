@@ -207,23 +207,23 @@ describe('Hard limits that are in the spec but not in the plan table', () => {
 
   it('LIMIT-14 email send failures retry on later ticks and never send the same report twice', async () => {
     const s = makeSystem(); // 20:30 IST: the daily report is due
-    s.mail.failSends = 2;
+    s.mail.failSends = 4; // two ticks of failures; each tick tries the pilot report and the owner copy
     await s.tick();
-    expect(s.mail.sent.filter((m) => m.subject.includes('daily report'))).toHaveLength(0);
+    expect(s.mail.sent.filter((m) => m.subject.includes('daily report') && m.to === PILOT)).toHaveLength(0);
     await s.tick();
-    expect(s.mail.sent.filter((m) => m.subject.includes('daily report'))).toHaveLength(0);
+    expect(s.mail.sent.filter((m) => m.subject.includes('daily report') && m.to === PILOT)).toHaveLength(0);
     await s.tick(); await s.tick(); await s.tick();
-    expect(s.mail.sent.filter((m) => m.subject.includes('daily report'))).toHaveLength(1);
+    expect(s.mail.sent.filter((m) => m.subject.includes('daily report') && m.to === PILOT)).toHaveLength(1);
     // crash after SMTP accepted but before we marked it sent: found in Sent, not resent
     const t = makeSystem();
     const fs = new FaultStore(t.store);
     (t.deps as { store: unknown }).store = fs;
     fs.crashOn('outbox', 'update', 2); // 1st update = "sending", 2nd = "sent"
     await t.tick();
-    expect(t.mail.sent.filter((m) => m.subject.includes('daily report'))).toHaveLength(1);
+    expect(t.mail.sent.filter((m) => m.subject.includes('daily report') && m.to === PILOT)).toHaveLength(1);
     t.world.advance(3 * 60_000);
     await t.tick(); await t.tick();
-    expect(t.mail.sent.filter((m) => m.subject.includes('daily report'))).toHaveLength(1);
+    expect(t.mail.sent.filter((m) => m.subject.includes('daily report') && m.to === PILOT)).toHaveLength(1);
   });
   it('LIMIT-15 one open position per stock: a second story on a held stock never adds to it, even when the first buy was small', async () => {
     const s = makeSystem();

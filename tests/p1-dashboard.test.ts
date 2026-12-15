@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { runScenario } from '../src/testing/scenario';
+import { PILOT, OWNER } from '../src/testing/fakes';
 import { buildDashboard, FAMILY_SHARES } from '../src/core/dashboard';
 import { demoDashboard } from '../src/testing/demo';
 
@@ -161,10 +162,14 @@ describe('P1 reports and states', () => {
   it('P1-REPORT-01 a quiet day (no news, no trades) still sends its report, exactly once per trading day', async () => {
     const r = await runScenario({ newsPerDay: 0 });
     expect(r.failedTicks).toBe(0);
-    const subjects = r.mail.sent.filter((m) => /report/i.test(m.subject)).map((m) => m.subject);
+    const subjects = r.mail.sent.filter((m) => /report/i.test(m.subject) && m.to === PILOT).map((m) => m.subject);
     expect(new Set(subjects).size).toBe(subjects.length); // no duplicates
     const daily = subjects.filter((s) => /daily report/.test(s));
     expect(daily).toHaveLength(13); // 14-18, 21-24, 28-31 December
+    // the owner gets one copy of every report, to their own address, so they can see what the pilot address received
+    const copies = r.mail.sent.filter((m) => /report/i.test(m.subject) && m.to === OWNER);
+    expect(copies).toHaveLength(subjects.length);
+    expect(copies[0].text).toMatch(/This is your copy/);
     const positions = await r.store.select('positions');
     expect(positions).toHaveLength(0);
   });

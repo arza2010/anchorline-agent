@@ -83,6 +83,14 @@ export async function composeReport(ctx: Ctx, kind: 'daily' | 'close', forDate: 
   return { subject, body: L.join('\n') };
 }
 
+/** Queues the report to the pilot address, plus a separate copy to the owner so they can see exactly what was sent. The copy is skipped when both addresses are the same (test mode). */
+async function queueReport(deps: Ctx['deps'], key: string, c: { subject: string; body: string }): Promise<void> {
+  await queueMail(deps, { id: `report-${key}`, kind: 'report', to: deps.env.reportTo, subject: c.subject, body: c.body });
+  if (deps.env.ownerEmail.toLowerCase() !== deps.env.reportTo.toLowerCase()) {
+    await queueMail(deps, { id: `report-${key}-owner-copy`, kind: 'report', to: deps.env.ownerEmail, subject: c.subject, body: `${c.body}\n\n(This is your copy. The same report was sent to ${deps.env.reportTo}.)` });
+  }
+}
+
 /** Queues any report that is due. Idempotent: a key is only ever queued once, so a retry or a second tick never sends twice. */
 export async function queueDueReports(ctx: Ctx): Promise<string[]> {
   const { deps, now } = ctx;
@@ -103,7 +111,7 @@ export async function queueDueReports(ctx: Ctx): Promise<string[]> {
     const key = `daily-${d}`;
     if (await deps.store.get('reports', { key })) continue;
     const c = await composeReport(ctx, 'daily', d, since);
-    await queueMail(deps, { id: `report-${key}`, kind: 'report', to: deps.env.reportTo, subject: c.subject, body: c.body });
+    await queueReport(deps, key, c);
     await deps.store.insert('reports', { key, kind: 'daily', for_date: d, outbox_id: `report-${key}`, created_at: now.toISOString() });
     queued.push(key);
   }
@@ -120,7 +128,7 @@ export async function queueDueReports(ctx: Ctx): Promise<string[]> {
     const key = `close-${d}`;
     if (await deps.store.get('reports', { key })) continue;
     const c = await composeReport(ctx, 'close', d, since);
-    await queueMail(deps, { id: `report-${key}`, kind: 'report', to: deps.env.reportTo, subject: c.subject, body: c.body });
+    await queueReport(deps, key, c);
     await deps.store.insert('reports', { key, kind: 'close', for_date: d, outbox_id: `report-${key}`, created_at: now.toISOString() });
     queued.push(key);
   }
