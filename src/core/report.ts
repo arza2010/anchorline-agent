@@ -83,8 +83,13 @@ export async function composeReport(ctx: Ctx, kind: 'daily' | 'close', forDate: 
   for (const f of feeds.filter((x) => !x.ok)) problems.push(`News feed "${f.feed}" is failing: ${f.last_error}`);
   if (model && !model.ok) problems.push(model.kind === 'credits' ? 'The AI model credit (OpenRouter) is exhausted: no new buys until topped up.' : `The AI model is having problems (${model.message}). No new buys while this lasts.`);
   for (const a of alerts) problems.push(`${a.kind}: ${a.message}`);
-  const errs = new Set(runs.flatMap((r) => r.errors)); [...errs].slice(0, 8).forEach((e) => problems.push(e));
+  // Only what is still going wrong counts as a problem: errors in the latest check. Anything from earlier in the period that has since stopped is listed apart, as resolved.
+  const latestRun = [...runs].sort((a, b) => a.started_at.localeCompare(b.started_at)).at(-1);
+  const current = new Set(latestRun?.errors ?? []);
+  [...current].slice(0, 8).forEach((e) => problems.push(e));
+  const resolved = [...new Set(runs.flatMap((r) => r.errors))].filter((e) => !current.has(e) && !problems.some((p) => p.includes(e))).slice(0, 5);
   L.push('', 'Problems:', ...(problems.length ? problems.map((x) => `- ${x}`) : ['- none']));
+  if (resolved.length) L.push('Earlier in this period, since resolved:', ...resolved.map((x) => `- ${x}`));
   L.push('', `AI cost today: ${usd(costToday)}. Paper trading only: no real money is involved.`);
   const subject = kind === 'close' ? `Anchorline: report after market close ${forDate}` : `Anchorline: daily report ${forDate}`;
   const view: ReportView = {
@@ -94,7 +99,7 @@ export async function composeReport(ctx: Ctx, kind: 'daily' | 'close', forDate: 
     open: open.map((p) => ({ symbol: p.symbol, qty: p.qty, value: latest?.positions.find((x) => x.symbol === p.symbol)?.value ?? null, entryPrice: p.entry_price, sellBy: p.sell_by })),
     pilotLabel: `14 to ${pilotEnd.slice(8)} December pilot`, pilot, later, rules: describeRules(ctx.settings), limits: describeLimits(ctx.settings),
     emails: emails.map((e) => `${e.folder === 'SPAM' ? '[spam folder] ' : ''}${e.classification}: ${e.summary} (${e.action_taken})`),
-    noBuyNote, problems, costUsd: costToday,
+    noBuyNote, problems, resolved, costUsd: costToday,
   };
   return { subject, body: L.join('\n'), html: renderReportHtml(view), view };
 }

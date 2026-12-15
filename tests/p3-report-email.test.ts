@@ -138,3 +138,28 @@ describe('P3 backup sender', () => {
     expect((await s.store.select('settings_versions', { orderBy: ['version', 'desc'], limit: 1 }))[0].settings.reportTimeIST).toBe('19:00');
   });
 });
+
+describe('P3 report problems', () => {
+  const run = (at: Date, errors: string[]) => ({ id: `r-${at.getTime()}`, started_at: at.toISOString(), finished_at: at.toISOString(), ok: errors.length === 0, market_open: false, steps: {}, errors, duration_ms: 1000 });
+  it('P3-PROBLEM-01 an error that has stopped is listed as resolved, not as a problem', async () => {
+    const s = makeSystem();
+    const t = s.world.now().getTime();
+    await s.store.insert('tick_runs', run(new Date(t - 2 * 3600_000), ['news: fed-press HTTP 404']));
+    await s.store.insert('tick_runs', run(new Date(t - 10 * 60_000), []));
+    await s.tick();
+    const r = s.mail.sent.find((m) => m.subject.includes('daily report') && m.to === PILOT)!;
+    expect(r.text).toMatch(/Problems:\n- none/);
+    expect(r.text).toContain('Earlier in this period, since resolved:');
+    expect(r.text).toContain('fed-press HTTP 404');
+    expect(r.html).toContain('since resolved');
+  });
+  it('P3-PROBLEM-02 an error still happening in the latest check is a problem', async () => {
+    const s = makeSystem();
+    const t = s.world.now().getTime();
+    await s.store.insert('tick_runs', run(new Date(t - 10 * 60_000), ['news: fed-press HTTP 404']));
+    await s.tick();
+    const r = s.mail.sent.find((m) => m.subject.includes('daily report') && m.to === PILOT)!;
+    expect(r.text).toMatch(/Problems:\n- news: fed-press HTTP 404/);
+    expect(r.text).not.toContain('since resolved');
+  });
+});

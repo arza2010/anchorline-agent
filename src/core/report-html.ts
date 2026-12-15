@@ -22,6 +22,8 @@ export interface ReportView {
   emails: string[];
   noBuyNote: string | null;
   problems: string[];
+  /** Errors from earlier in the period that have stopped. Shown quietly, never as a problem. */
+  resolved?: string[];
   costUsd: number;
   /** Shown under the card: used for the owner's copy. */
   copyNote?: string;
@@ -140,6 +142,7 @@ export function renderReportHtml(v: ReportView): string {
   parts.push(v.problems.length
     ? row(`<div style="padding:12px 14px;background:#fdeceb;border:1px solid #f0b8b2;border-radius:6px;"><ul style="margin:0;padding:0 0 0 18px;font-family:${SANS};font-size:14px;line-height:1.6;color:#7a1a12;">${v.problems.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>`)
     : note('None.'));
+  if (v.resolved?.length) parts.push(row(`<div style="font-family:${SANS};font-size:13px;line-height:1.55;color:${INK2};padding:8px 0 0 0;">Earlier in this period, since resolved:<ul style="margin:4px 0 0 0;padding:0 0 0 18px;">${v.resolved.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>`));
 
   parts.push(h('Rules in force'));
   parts.push(row(`<ul style="margin:0;padding:0 0 0 18px;font-family:${SANS};font-size:13px;line-height:1.6;color:${INK2};">${v.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`));
