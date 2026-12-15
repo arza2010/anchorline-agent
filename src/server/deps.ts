@@ -38,7 +38,7 @@ export function buildDeps(): Deps {
     model: new OpenRouterModel(required('OPENROUTER_API_KEY'), env.modelId),
     feeds,
     links: new HttpLinkChecker(generic),
-    mail: new GmailMailbox(required('GMAIL_USER'), required('GMAIL_APP_PASSWORD'), env.pilotAddress, cursors),
+    mail: new GmailMailbox(required('GMAIL_USER'), required('GMAIL_APP_PASSWORD'), [env.pilotAddress, ...env.backupSenders], cursors),
     store: s,
     env,
   };

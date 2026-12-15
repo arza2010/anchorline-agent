@@ -6,8 +6,8 @@ const PILOT_WORDS = /\b(anchorline|paper[- ]trad\w*|squad[_ ]?1|trading (?:agent
 export function addressOf(raw: string): string { return raw.trim().toLowerCase(); }
 
 /** Only pilot-address mail, replies to our own mail, or mail passing a local keyword check may be stored/processed. */
-export function isPilotRelevant(m: RawMail, pilotAddress: string, ourMessageIds: Set<string>): boolean {
-  if (addressOf(m.fromAddress) === addressOf(pilotAddress)) return true;
+export function isPilotRelevant(m: RawMail, senders: string[], ourMessageIds: Set<string>): boolean {
+  if (senders.some((a) => addressOf(m.fromAddress) === addressOf(a))) return true;
   if (m.inReplyTo && ourMessageIds.has(m.inReplyTo)) return true;
   const body = (m.text ?? '').slice(0, 2000);
   return PILOT_WORDS.test(`${m.subject}\n${body}`);

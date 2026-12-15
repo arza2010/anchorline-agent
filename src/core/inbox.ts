@@ -26,7 +26,7 @@ export async function processInbox(ctx: Ctx): Promise<InboxResult> {
   const ourIds = new Set((await deps.store.select('outbox')).map((o) => o.message_id));
   mails.sort((a, b) => a.date.localeCompare(b.date)); // oldest first so the newest instruction wins
   for (const m of mails) {
-    if (!isPilotRelevant(m, deps.env.pilotAddress, ourIds)) { res.dropped++; continue; }
+    if (!isPilotRelevant(m, [deps.env.pilotAddress, ...deps.env.backupSenders], ourIds)) { res.dropped++; continue; }
     if (await deps.store.get('emails', { message_id: m.messageId })) continue;
     const row = await handleMail(ctx, m);
     if (row) { res.stored++; if (row.classification === 'rule_change') res.ruleChanges++; if (row.reply_outbox_id) res.replies++; }
@@ -45,7 +45,9 @@ async function handleMail(ctx: Ctx, m: RawMail): Promise<EmailRow | null> {
 
   if (isAutomated(m, deps.env.ourAddress)) return save({ summary: 'Automatic message (our own mail or an auto-reply)', action_taken: 'ignored to prevent reply loops' });
 
-  const fromPilot = addressOf(m.fromAddress) === addressOf(deps.env.pilotAddress);
+  // The pilot address, or an address the owner authorised as a backup. Each is checked against its own domain below.
+  const sender = [deps.env.pilotAddress, ...deps.env.backupSenders].find((a) => addressOf(m.fromAddress) === addressOf(a));
+  const fromPilot = !!sender;
   const body = extractFreshBody(m);
 
   if (!fromPilot) {
@@ -59,7 +61,7 @@ async function handleMail(ctx: Ctx, m: RawMail): Promise<EmailRow | null> {
   }
 
   base.from_kind = 'pilot';
-  const auth = checkGmailAuth(m, deps.env.pilotAddress);
+  const auth = checkGmailAuth(m, sender!);
   if (!auth.ok) {
     await raiseAlert(deps, `spoof-${h8(m.messageId)}`, 'suspicious email', `A message claiming to be from the pilot address failed authentication (${auth.why}). It was ignored. Message folder: ${m.folder}.`);
     return save({ classification: 'suspicious', summary: 'Message claiming to be from the pilot address failed authentication', action_taken: `ignored and flagged: ${auth.why}` });
@@ -72,7 +74,7 @@ async function handleMail(ctx: Ctx, m: RawMail): Promise<EmailRow | null> {
   const view = (lead: string, blocks: ReplyBlock[], settings: Settings, status: ReplyView['status'] = null): ReplyView =>
     ({ heading, lead, blocks, status, rules: describeRules(settings), limits: describeLimits(settings), footer: FOOTER });
   const reply = async (text: string, v: ReplyView) => {
-    await queueMail(deps, { id: replyId, kind: 'reply', to: deps.env.pilotAddress, subject: `Re: ${m.subject || 'your message'}`.slice(0, 150), body: text, html: renderReplyHtml(v), inReplyTo: m.messageId });
+    await queueMail(deps, { id: replyId, kind: 'reply', to: sender!, subject: `Re: ${m.subject || 'your message'}`.slice(0, 150), body: text, html: renderReplyHtml(v), inReplyTo: m.messageId });
     return replyId;
   };
 

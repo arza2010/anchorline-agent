@@ -105,3 +105,36 @@ describe('P3 replies and the email panel', () => {
     expect((await mailbox(new Request('http://x/api/mailbox'))).status).toBe(503);
   });
 });
+
+describe('P3 backup sender', () => {
+  const BACKUP = 'owner.backup@hotmail.test';
+  const mailFrom = (text: string, id: string, auth: 'pass' | 'fail' = 'pass') => ({
+    messageId: id, folder: 'INBOX' as const, fromName: 'Owner', fromAddress: BACKUP, subject: 'Anchorline report time', date: new Date().toISOString(), text, html: null, attachments: [], inReplyTo: null,
+    headers: { from: [`Owner <${BACKUP}>`], 'authentication-results': [`mx.google.com; dkim=${auth} header.i=@hotmail.test header.s=s1; spf=pass smtp.mailfrom=${BACKUP}; dmarc=${auth} (p=NONE) header.from=hotmail.test`] },
+  });
+  it('P3-BACKUP-01 an authorised backup address can change the rules, and the reply goes back to it, not to squad_1', async () => {
+    const s = makeSystem();
+    (s.deps.env as { backupSenders: string[] }).backupSenders = [BACKUP];
+    s.mail.deliver(mailFrom('Please send the daily report at 6:30 pm.', '<b1@hotmail.test>'));
+    await s.tick();
+    const r = s.mail.sent.find((m) => m.subject.startsWith('Re:'))!;
+    expect(r.to).toBe(BACKUP);
+    expect(r.text).toContain('Daily report moved to 18:30 IST');
+    expect((await s.store.select('settings_versions', { orderBy: ['version', 'desc'], limit: 1 }))[0].settings.reportTimeIST).toBe('18:30');
+  });
+  it('P3-BACKUP-02 a backup address that fails Gmail\'s authentication is ignored and flagged', async () => {
+    const s = makeSystem();
+    (s.deps.env as { backupSenders: string[] }).backupSenders = [BACKUP];
+    s.mail.deliver(mailFrom('Please send the daily report at 6:30 pm.', '<b2@hotmail.test>', 'fail'));
+    await s.tick();
+    expect(s.mail.sent.filter((m) => m.subject.startsWith('Re:'))).toHaveLength(0);
+    expect((await s.store.select('settings_versions', { orderBy: ['version', 'desc'], limit: 1 }))[0].settings.reportTimeIST).toBe('19:00');
+  });
+  it('P3-BACKUP-03 an address that is not listed still cannot change the rules', async () => {
+    const s = makeSystem();
+    s.mail.deliver(mailFrom('Please send the daily report at 6:30 pm.', '<b3@hotmail.test>'));
+    await s.tick();
+    expect(s.mail.sent.filter((m) => m.subject.startsWith('Re:'))).toHaveLength(0);
+    expect((await s.store.select('settings_versions', { orderBy: ['version', 'desc'], limit: 1 }))[0].settings.reportTimeIST).toBe('19:00');
+  });
+});

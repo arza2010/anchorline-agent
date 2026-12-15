@@ -380,5 +380,5 @@ export const PILOT = 'squad_1@pilot.example.test';
 export const OWNER = 'owner@example.test';
 export const OURS = 'anchorline.bot@example.test';
 export function testEnv(over: Partial<RuntimeEnv> = {}): RuntimeEnv {
-  return { testMode: false, ordersEnabled: true, ownerEmail: OWNER, pilotAddress: PILOT, reportTo: PILOT, ourAddress: OURS, modelId: 'fake/model', tickBudgetMs: 50_000, tickLockTtlMs: 120_000, ...over };
+  return { testMode: false, ordersEnabled: true, ownerEmail: OWNER, pilotAddress: PILOT, backupSenders: [], reportTo: PILOT, ourAddress: OURS, modelId: 'fake/model', tickBudgetMs: 50_000, tickLockTtlMs: 120_000, ...over };
 }

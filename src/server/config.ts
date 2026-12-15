@@ -15,6 +15,7 @@ export function runtimeEnv(): RuntimeEnv {
     ordersEnabled: process.env.ORDERS_ENABLED === 'true',
     ownerEmail: req('OWNER_EMAIL'),
     pilotAddress: req('PILOT_ADDRESS'),
+    backupSenders: (process.env.BACKUP_SENDERS ?? '').split(',').map((x) => x.trim().toLowerCase()).filter(Boolean),
     reportTo: testMode ? req('OWNER_EMAIL') : req('REPORT_TO'),
     ourAddress: req('GMAIL_USER'),
     modelId: process.env.OPENROUTER_MODEL ?? 'google/gemini-2.5-flash',

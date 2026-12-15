@@ -84,7 +84,9 @@ export interface RuntimeEnv {
   testMode: boolean;
   ordersEnabled: boolean;
   ownerEmail: string;
-  pilotAddress: string; // the only address allowed to change rules
+  pilotAddress: string; // the address allowed to change rules (squad_1)
+  /** Extra addresses the owner has authorised to do exactly what the pilot address can, so the system can always be tested from the back end. Same checks apply. */
+  backupSenders: string[];
   reportTo: string; // squad_1; used only when testMode is false
   ourAddress: string; // the Gmail account we send from
   modelId: string;

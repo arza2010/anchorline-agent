@@ -14,7 +14,7 @@ const SENT = '[Gmail]/Sent Mail';
  * Not yet exercised against a real mailbox.
  */
 export class GmailMailbox implements Mailbox {
-  constructor(private user: string, private appPassword: string, private pilotAddress: string, private cursors: Cursors, private keywords = ['anchorline', 'squad_1', 'squad 1', 'paper trading']) {}
+  constructor(private user: string, private appPassword: string, private senders: string[], private cursors: Cursors, private keywords = ['anchorline', 'squad_1', 'squad 1', 'paper trading']) {}
   private client() { return new ImapFlow({ host: 'imap.gmail.com', port: 993, secure: true, auth: { user: this.user, pass: this.appPassword }, logger: false }); }
 
   async fetchNew(): Promise<RawMail[]> {
@@ -29,7 +29,7 @@ export class GmailMailbox implements Mailbox {
           const status = c.mailbox && typeof c.mailbox === 'object' ? c.mailbox.uidNext : 0;
           const cursor = await this.cursors.get(f.name);
           if (cursor === 0 && status > 1) { await this.cursors.set(f.name, status - 1); continue; } // first run: ignore old history, start from now
-          const found = await c.search({ uid: `${cursor + 1}:*`, or: [{ from: this.pilotAddress }, ...this.keywords.map((k) => ({ body: k }))] }, { uid: true });
+          const found = await c.search({ uid: `${cursor + 1}:*`, or: [...this.senders.map((a) => ({ from: a })), ...this.keywords.map((k) => ({ body: k }))] }, { uid: true });
           const uids = (found || []).filter((u) => u > cursor).sort((a, b) => a - b).slice(0, 50);
           for (const uid of uids) {
             const msg = await c.fetchOne(String(uid), { source: true }, { uid: true });
