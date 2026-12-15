@@ -18,6 +18,7 @@ export interface ReportView {
   pilot: { n: number; wins: number; pnl: number };
   later: { n: number; wins: number; pnl: number };
   rules: string[];
+  limits?: { label: string; value: string }[];
   emails: string[];
   noBuyNote: string | null;
   problems: string[];
@@ -26,41 +27,41 @@ export interface ReportView {
   copyNote?: string;
 }
 
-const INK = '#0d1117', INK2 = '#4b5260', RULE = '#cfd2c9', PAPER = '#f2f3ef', CARD = '#fbfbf8', ANCHOR = '#17308f', NIGHT = '#0a1026';
-const GAIN = '#096b41', LOSS = '#b42318', GAIN_L = '#5fd49a', LOSS_L = '#ff8a7d', ON_NIGHT = '#eef0f6', ON_NIGHT2 = '#aab2c8';
-const SANS = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
-const SERIF = "'Iowan Old Style', Georgia, 'Times New Roman', serif";
+export const INK = '#0d1117', INK2 = '#4b5260', RULE = '#cfd2c9', PAPER = '#f2f3ef', CARD = '#fbfbf8', ANCHOR = '#17308f', NIGHT = '#0a1026';
+export const GAIN = '#096b41', LOSS = '#b42318', GAIN_L = '#5fd49a', LOSS_L = '#ff8a7d', ON_NIGHT = '#eef0f6', ON_NIGHT2 = '#aab2c8';
+export const SANS = "-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif";
+export const SERIF = "'Iowan Old Style', Georgia, 'Times New Roman', serif";
 
 export const esc = (s: string): string => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-const safeUrl = (u: string): string | null => { try { const x = new URL(u); return x.protocol === 'http:' || x.protocol === 'https:' ? x.toString() : null; } catch { return null; } };
-const usd = (n: number, dp = 2) => `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
-const signedUsd = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const pct = (n: number | null) => (n === null ? 'n/a' : `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)}%`);
-const tone = (n: number, light = false) => (n > 0 ? (light ? GAIN_L : GAIN) : n < 0 ? (light ? LOSS_L : LOSS) : light ? ON_NIGHT2 : INK2);
+export const safeUrl = (u: string): string | null => { try { const x = new URL(u); return x.protocol === 'http:' || x.protocol === 'https:' ? x.toString() : null; } catch { return null; } };
+export const usd = (n: number, dp = 2) => `${n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
+export const signedUsd = (n: number) => `${n > 0 ? '+' : n < 0 ? '−' : ''}$${Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const pct = (n: number | null) => (n === null ? 'n/a' : `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(2)}%`);
+export const tone = (n: number, light = false) => (n > 0 ? (light ? GAIN_L : GAIN) : n < 0 ? (light ? LOSS_L : LOSS) : light ? ON_NIGHT2 : INK2);
 const when = (iso: string) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
   return `${d.toLocaleString('en-GB', { timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true })} IST`;
 };
-const longDate = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+export const longDate = (ymd: string) => new Date(`${ymd}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 
-const h = (title: string, count?: number) =>
+export const h = (title: string, count?: number) =>
   `<tr><td style="padding:30px 28px 10px 28px;font-family:${SANS};font-size:13px;font-weight:700;letter-spacing:0.02em;color:${INK2};">${esc(title)}${count === undefined ? '' : ` <span style="font-weight:400;">(${count})</span>`}</td></tr>`;
-const row = (inner: string, pad = '0 28px') => `<tr><td style="padding:${pad};">${inner}</td></tr>`;
-const note = (text: string) => row(`<div style="font-family:${SANS};font-size:14px;line-height:1.55;color:${INK2};padding:2px 0 4px 0;">${esc(text)}</div>`);
+export const row = (inner: string, pad = '0 28px') => `<tr><td style="padding:${pad};">${inner}</td></tr>`;
+export const note = (text: string) => row(`<div style="font-family:${SANS};font-size:14px;line-height:1.55;color:${INK2};padding:2px 0 4px 0;">${esc(text)}</div>`);
 
-function banner(text: string): string {
+export function banner(text: string): string {
   return row(`<div style="margin:14px 0 0 0;padding:10px 14px;background:#fff3d6;border:1px solid #e6c97a;border-radius:6px;font-family:${SANS};font-size:13px;line-height:1.5;color:#5c4400;">${esc(text)}</div>`);
 }
 
-function link(url: string, label: string): string {
+export function link(url: string, label: string): string {
   const u = safeUrl(url);
   return u
     ? `<a href="${esc(u)}" style="color:${ANCHOR};font-weight:600;text-decoration:underline;">${esc(label)}</a>`
     : `<span style="color:${INK2};">${esc(label)} (link unavailable)</span>`;
 }
 
-function stat(label: string, value: string, color: string): string {
+export function stat(label: string, value: string, color: string): string {
   return `<td width="33%" valign="top" style="padding:0 6px 0 0;">
     <div style="font-family:${SANS};font-size:12px;color:${ON_NIGHT2};padding-bottom:4px;">${esc(label)}</div>
     <div style="font-family:${SERIF};font-size:22px;line-height:1.2;color:${color};">${esc(value)}</div></td>`;
@@ -142,6 +143,7 @@ export function renderReportHtml(v: ReportView): string {
 
   parts.push(h('Rules in force'));
   parts.push(row(`<ul style="margin:0;padding:0 0 0 18px;font-family:${SANS};font-size:13px;line-height:1.6;color:${INK2};">${v.rules.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>`));
+  if (v.limits?.length) parts.push(row(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:12px;">${v.limits.map((l) => `<tr><td style="font-family:${SANS};font-size:13px;color:${INK2};padding:6px 0;border-bottom:1px solid ${RULE};">${esc(l.label)}</td><td align="right" style="font-family:${SERIF};font-size:15px;color:${INK};padding:6px 0;border-bottom:1px solid ${RULE};">${esc(l.value)}</td></tr>`).join('')}</table>`));
 
   parts.push(row(`<div style="border-top:1px solid ${RULE};margin-top:26px;padding-top:14px;font-family:${SANS};font-size:12px;line-height:1.6;color:${INK2};">AI cost today: ${esc(usd(v.costUsd, 4))}. Paper trading only: no real money is involved.</div>`));
   parts.push('</table></td></tr>');

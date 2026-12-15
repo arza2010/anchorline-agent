@@ -8,7 +8,9 @@ import { interpretDeterministic, interpretEmail } from './interpret';
 import { loadSettings, saveSettings } from './settingsStore';
 import { queueMail } from './outbox';
 import { raiseAlert } from './alerts';
-import { describeRules } from './describe';
+import { describeLimits, describeRules } from './describe';
+import { renderReplyHtml, type ReplyBlock, type ReplyView } from './reply-html';
+import { usd } from './report-html';
 
 export interface InboxResult { fetched: number; dropped: number; stored: number; ruleChanges: number; replies: number }
 
@@ -65,21 +67,26 @@ async function handleMail(ctx: Ctx, m: RawMail): Promise<EmailRow | null> {
   base.auth_ok = true;
 
   const replyId = `reply-${h8(m.messageId)}`;
-  const reply = async (text: string) => {
-    await queueMail(deps, { id: replyId, kind: 'reply', to: deps.env.pilotAddress, subject: `Re: ${m.subject || 'your message'}`.slice(0, 150), body: text, inReplyTo: m.messageId });
+  const FOOTER = 'To give the next instruction, reply to this email or send a new one. Only email from the pilot address can change the rules.';
+  const heading = `Re: ${m.subject || 'your message'}`.slice(0, 90);
+  const view = (lead: string, blocks: ReplyBlock[], settings: Settings, status: ReplyView['status'] = null): ReplyView =>
+    ({ heading, lead, blocks, status, rules: describeRules(settings), limits: describeLimits(settings), footer: FOOTER });
+  const reply = async (text: string, v: ReplyView) => {
+    await queueMail(deps, { id: replyId, kind: 'reply', to: deps.env.pilotAddress, subject: `Re: ${m.subject || 'your message'}`.slice(0, 150), body: text, html: renderReplyHtml(v), inReplyTo: m.messageId });
     return replyId;
   };
 
   if (!body.text.trim()) {
     const why = body.attachmentCount ? 'The message has an attachment but no readable text in the body. I cannot read attachments.' : 'I found no new text above the quoted part of the message. I ignore quoted and forwarded text.';
-    const id = await reply(`${why}\n\nNothing was changed. Please write the change in the body of a new plain-text message.`);
+    const id = await reply(`${why}\n\nNothing was changed. Please write the change in the body of a new plain-text message.`, view('I could not find an instruction to read.', [{ title: 'What happened', tone: 'warn', items: [why] }, { title: 'What to do', tone: 'info', items: ['Write the change in the body of a new plain-text message. Nothing was changed.'] }], ctx.settings));
     return save({ classification: 'unreadable', summary: 'Could not read an instruction in the message', action_taken: 'no change; asked to resend as plain text', reply_outbox_id: id });
   }
 
   const interp = await interpretEmail(deps, body.text, ctx.settings);
   if (interp.classification === 'noise') return save({ classification: 'noise', summary: interp.summary, action_taken: 'no action', body_text: body.text.slice(0, 2000) });
   if (interp.classification === 'question') {
-    const id = await reply(await statusAnswer(ctx));
+    const ans = await statusAnswer(ctx, view);
+    const id = await reply(ans.text, ans.view);
     return save({ classification: 'question', summary: interp.summary, action_taken: 'answered with current status', body_text: body.text.slice(0, 2000), reply_outbox_id: id });
   }
 
@@ -104,7 +111,17 @@ async function handleMail(ctx: Ctx, m: RawMail): Promise<EmailRow | null> {
   if (!applied.applied.length && !applied.refused.length && !interp.cannot.length && !interp.ambiguity.length) lines.push('I read this as a rule request but found nothing to change.');
   if (applied.settings.writtenRules.length && interp.changes.some((c) => c.op === 'written_rule')) lines.push('', 'Note: a free-text rule is checked by the AI model before each purchase. That is a best-effort check, not a hard-coded limit. If the model is unavailable, buying stops until it is back.');
   lines.push('', 'Rules in force now:', ...describeRules(applied.settings).map((x) => `- ${x}`));
-  const id = await reply(lines.join('\n'));
+  const blocks: ReplyBlock[] = [];
+  if (applied.applied.length) blocks.push({ title: 'Changed', tone: 'ok', items: applied.applied });
+  if (applied.refused.length) blocks.push({ title: 'Not changed', tone: 'warn', items: applied.refused.map((x) => x.reason) });
+  if (interp.cannot.length) blocks.push({ title: 'Cannot be done', tone: 'warn', items: interp.cannot });
+  if (supersedes.length) blocks.push({ title: 'This replaces earlier instructions (the newest one wins)', tone: 'info', items: supersedes });
+  if (interp.ambiguity.length) blocks.push({ title: 'Please confirm', tone: 'ask', items: interp.ambiguity });
+  if (applied.settings.writtenRules.length && interp.changes.some((c) => c.op === 'written_rule')) blocks.push({ title: 'A note on written rules', tone: 'info', items: ['A free-text rule is checked by the AI model before each purchase. That is a best-effort check, not a hard-coded limit. If the model is unavailable, buying stops until it is back.'] });
+  const lead = applied.applied.length ? `Done. ${applied.applied.length === 1 ? 'One change' : `${applied.applied.length} changes`} applied.`
+    : interp.ambiguity.length ? 'I need one thing confirmed before I change anything.'
+    : applied.refused.length || interp.cannot.length ? 'Nothing was changed.' : 'I read this as a rule request but found nothing to change.';
+  const id = await reply(lines.join('\n'), view(lead, blocks, applied.settings));
   return save({
     classification: 'rule_change', summary: interp.summary, body_text: body.text.slice(0, 2000), settings_version: version, reply_outbox_id: id,
     action_taken: [applied.applied.length ? `applied ${applied.applied.length} change(s)` : '', applied.refused.length || interp.cannot.length ? 'declined some requests' : '', interp.ambiguity.length ? 'asked for clarification' : ''].filter(Boolean).join('; ') || 'no change',
@@ -146,16 +163,19 @@ async function supersededNotes(ctx: Ctx, changes: Change[], next: Settings): Pro
   return notes;
 }
 
-async function statusAnswer(ctx: Ctx): Promise<string> {
-  const acct = (await ctx.deps.store.get('kv', { key: 'latest_account' }))?.value as { equity: number; cash: number } | undefined;
+async function statusAnswer(ctx: Ctx, view: (lead: string, blocks: ReplyBlock[], settings: Settings, status?: ReplyView['status']) => ReplyView): Promise<{ text: string; view: ReplyView }> {
+  const acct = (await ctx.deps.store.get('kv', { key: 'latest_account' }))?.value as { equity: number; cash: number; positions?: { symbol: string; value: number }[] } | undefined;
   const open = await ctx.deps.store.select('positions', { where: { status: 'open' } });
-  return [
+  const status: ReplyView['status'] = acct ? { equity: acct.equity, cash: acct.cash, positions: open.map((p) => ({ symbol: p.symbol, value: acct.positions?.find((x) => x.symbol === p.symbol)?.value ?? null, sellBy: p.sell_by })) } : null;
+  const text = [
     'Thanks for your question. Current status:',
-    acct ? `- Account value $${acct.equity.toFixed(2)}, cash $${acct.cash.toFixed(2)}.` : '- No account snapshot yet.',
+    acct ? `- Account value ${usd(acct.equity)}, cash ${usd(acct.cash)}.` : '- No account snapshot yet.',
     `- ${open.length} open position(s)${open.length ? `: ${open.map((p) => p.symbol).join(', ')}` : ''}.`,
     '', 'Rules in force now:', ...describeRules(ctx.settings).map((x) => `- ${x}`),
     '', 'I can only change trading rules by email. For anything else, please contact the owner of this pilot.',
   ].join('\n');
+  const lead = acct ? `The account is worth ${usd(acct.equity)}, with ${open.length} open position${open.length === 1 ? '' : 's'}.` : 'There is no account snapshot yet.';
+  return { text, view: view(lead, [], ctx.settings, status) };
 }
 
 export { loadSettings };

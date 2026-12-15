@@ -21,3 +21,15 @@ export function describeRules(s: Settings): string[] {
   if (s.sellAllRequestedAt) out.push(`Sell-everything requested ${s.sellAllRequestedAt.slice(0, 16).replace('T', ' ')} UTC.`);
   return out;
 }
+
+/** The limits that are in force right now, defaults included, as label and value pairs for a table. */
+export function describeLimits(s: Settings): { label: string; value: string }[] {
+  return [
+    { label: 'Most of the account in one stock', value: `${s.buyPct}%` },
+    { label: 'Most of the account invested', value: `${s.maxInvestedPct}%` },
+    { label: 'Safety sell order below every buy', value: `${s.stopLossPct}%` },
+    { label: 'No new buying after a day down', value: `${s.dayLossHaltPct}%` },
+    { label: 'Sell by trading day', value: `${s.holdTradingDays}` },
+    { label: 'Daily report', value: `${s.reportTimeIST} IST` },
+  ];
+}

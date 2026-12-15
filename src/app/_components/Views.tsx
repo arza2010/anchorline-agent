@@ -13,6 +13,7 @@ import { Week } from './Week';
 import { Mind } from './Mind';
 import { Flow } from './Flow';
 import { RuleDiff } from './RuleDiff';
+import { EmailAgent } from './EmailAgent';
 import { Backdrop } from './Backdrop';
 import { CommandHero } from './Command';
 import { ClockLine, Dial } from './Dial';
@@ -118,7 +119,7 @@ export function Karthik({ d: live }: { d: DashboardData }) {
           <Ledger rows={closed} d={d} empty="No trade has finished yet. Each one will appear here with its news story, reason and result." />
         </Section>
         <Section title="What the agent is thinking" nav="Agent's mind" lead="Every ten minutes the agent reads the news and decides. This is its log: what it read, what it bought, and what it passed on and why."><div className="sub">Where every story ended up</div><Flow d={d} /><div className="sub gap">The log</div><Mind d={d} full={live} /></Section>
-        <Section title="Rules by email" nav="Rules by email" lead="Karthik changes the rules by email. Here is each email, and exactly what the system changed because of it."><RuleDiff d={d} /></Section>
+        <Section title="Rules by email" nav="Rules by email" lead="Karthik changes the rules by email. Here is each email, and exactly what the system changed because of it."><EmailAgent /><RuleDiff d={d} /></Section>
         <Section title="Safety limits" lead="The agent cannot cross these lines. They are enforced in code, not left to the AI."><Rails d={d} /></Section>
         <Section title="The pilot week" lead="Each trading day of the pilot, and how long every position was held."><Week d={d} /></Section>
         <Section title="Scorecard"><Scorecard d={d} /></Section>

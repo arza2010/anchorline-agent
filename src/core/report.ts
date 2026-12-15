@@ -1,6 +1,6 @@
 import type { Ctx } from './ctx';
 import type { PositionRow } from './schema';
-import { describeRules } from './describe';
+import { describeLimits, describeRules } from './describe';
 import { etDate, hhmmToMinutes, ist } from './time';
 import { flattenDates } from './rules';
 import { queueMail } from './outbox';
@@ -92,7 +92,7 @@ export async function composeReport(ctx: Ctx, kind: 'daily' | 'close', forDate: 
     bought: bought.map((p) => ({ symbol: p.symbol, qty: p.entry_qty, price: p.entry_price, reason: p.reason, headline: p.news_headline, source: p.news_source_name, published: p.news_published_at, url: p.news_url, sellBy: p.sell_by })),
     sold: sold.map((p) => ({ symbol: p.symbol, pnl: p.realized_pnl ?? 0, retPct: p.return_pct, spyPct: p.spy_return_pct, exitReason: p.exit_reason ?? '', boughtFor: p.reason.slice(0, 120), url: p.news_url })),
     open: open.map((p) => ({ symbol: p.symbol, qty: p.qty, value: latest?.positions.find((x) => x.symbol === p.symbol)?.value ?? null, entryPrice: p.entry_price, sellBy: p.sell_by })),
-    pilotLabel: `14 to ${pilotEnd.slice(8)} December pilot`, pilot, later, rules: describeRules(ctx.settings),
+    pilotLabel: `14 to ${pilotEnd.slice(8)} December pilot`, pilot, later, rules: describeRules(ctx.settings), limits: describeLimits(ctx.settings),
     emails: emails.map((e) => `${e.folder === 'SPAM' ? '[spam folder] ' : ''}${e.classification}: ${e.summary} (${e.action_taken})`),
     noBuyNote, problems, costUsd: costToday,
   };

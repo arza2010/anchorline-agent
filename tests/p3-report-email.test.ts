@@ -56,3 +56,52 @@ describe('P3 report email', () => {
     expect(estimateCost(null, 400, 300)).toBe(0);
   });
 });
+
+import { renderReplyHtml } from '../src/core/reply-html';
+import { MAIL_TEMPLATES, templateById } from '../src/core/mailTemplates';
+import { GET as mailbox } from '../src/app/api/mailbox/route';
+import { pilotMail } from './harness';
+
+describe('P3 replies and the email panel', () => {
+  it('P3-REPLY-01 a rule-change reply goes out as text plus a designed HTML version, with the changes in cards', async () => {
+    const s = makeSystem();
+    s.mail.deliver(pilotMail('Please cap any single stock at 5% of the account.', { id: '<r1@x>', subject: 'Anchorline rules' }));
+    await s.tick();
+    const r = s.mail.sent.find((m) => m.to === PILOT && m.subject.startsWith('Re:'))!;
+    expect(r.text).toContain('Changed:');
+    expect(r.html).toContain('<!doctype html>');
+    expect(r.html).toContain('Changed');
+    expect(r.html).toContain('Rules in force now');
+    expect(r.html).toContain('Standing limits');
+    expect(r.text).not.toContain('anchorline-html');
+  });
+  it('P3-REPLY-02 a question gets a status reply with the account value in dollars and commas', async () => {
+    const s = makeSystem();
+    await s.tick(); // the first tick records the account snapshot the answer quotes
+    s.mail.deliver(pilotMail('How is the account doing?', { id: '<r2@x>', subject: 'Anchorline status' }));
+    await s.tick();
+    const r = s.mail.sent.find((m) => m.to === PILOT && m.subject.startsWith('Re:'))!;
+    expect(r.text).toMatch(/Account value \$[\d,]+\.\d\d/);
+    expect(r.html).toContain('Where things stand');
+  });
+  it('P3-REPLY-03 text from outside is escaped in a reply', () => {
+    const html = renderReplyHtml({ heading: 'Re: <script>x</script>', lead: 'ok', blocks: [{ title: 'Changed', tone: 'ok', items: ['<img src=x onerror=1>'] }], status: null, rules: [], limits: [], footer: 'f' });
+    expect(html).not.toContain('<script>');
+    expect(html).not.toContain('<img');
+  });
+  it('P3-PANEL-01 every starting message has a subject that carries the word Anchorline, so a stranger\'s copy still lands in the log', () => {
+    for (const t of MAIL_TEMPLATES) expect(t.subject).toMatch(/^Anchorline/);
+    expect(templateById('nope')).toBeUndefined();
+  });
+  it('P3-PANEL-02 the address is only given out by the route, never inside the templates', async () => {
+    process.env.GMAIL_USER = 'agent.mailbox@example.test';
+    expect(JSON.stringify(MAIL_TEMPLATES)).not.toContain('example.test');
+    const withT = await (await mailbox(new Request('http://x/api/mailbox?t=status'))).json() as { href: string };
+    expect(withT.href.startsWith('mailto:agent.mailbox@example.test?subject=Anchorline%20status')).toBe(true);
+    expect((await mailbox(new Request('http://x/api/mailbox?t=bad'))).status).toBe(404);
+    const bare = await (await mailbox(new Request('http://x/api/mailbox'))).json() as { address: string };
+    expect(bare.address).toBe('agent.mailbox@example.test');
+    delete process.env.GMAIL_USER;
+    expect((await mailbox(new Request('http://x/api/mailbox'))).status).toBe(503);
+  });
+});
