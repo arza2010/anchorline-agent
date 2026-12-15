@@ -6,7 +6,7 @@ An unattended, news-driven **paper** trading agent with a read-only dashboard. I
 
 - `ORDERS_ENABLED` is `false` unless set to exactly `true`. With it off, the whole pipeline runs and records decisions, but no order is sent to the broker.
 - `TEST_MODE` is `true` unless set to exactly `false`. In test mode every email goes to the owner with a `[TEST]` prefix, never to the pilot address, and the dashboard shows a "Test mode" badge.
-- Hard limits (7% per stock, 75% invested, -4% stop, -3% day-loss halt, 18 hour news age, and so on) are enforced in code. The model only returns a validated decision; it never sets size, stop, link or time. Emails can tighten limits but never loosen them.
+- Hard limits (7% per stock, 75% invested, -4% stop, -3% day-loss halt, 18 hour news age, and so on) are enforced in code. The model only returns a validated decision; it never sets size, stop, link or time. Emails can tighten limits, and can loosen position size (up to 9% per stock) and total invested (up to 90%); nothing else can go past its default, and the 10% per-stock rule never moves.
 
 ## Commands
 

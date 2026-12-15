@@ -20,7 +20,8 @@ export async function checkInvariants(ctx: Ctx, bs: BrokerState, extra: { unmana
   for (const s of extra.shorts) out.push({ key: `short-${s}`, message: `Short position in ${s}. The agent never shorts.` });
   for (const s of extra.unmanaged) out.push({ key: `unmanaged-${s}`, message: `Broker holds ${s} but the agent has no record of buying it.` });
   const invested = positions.filter((p) => p.qty > 0).reduce((a, p) => a + p.marketValue, 0) / account.equity * 100;
-  if (invested > HARD.investedMax + 5) out.push({ key: 'invested-high', message: `Invested ${invested.toFixed(1)}% (limit ${HARD.investedMax}%, 5 points of price drift tolerated).` });
+  const investedLimit = Math.min(ctx.settings.maxInvestedPct, HARD.investedMax);
+  if (invested > investedLimit + 5) out.push({ key: 'invested-high', message: `Invested ${invested.toFixed(1)}% (limit ${investedLimit}%, 5 points of price drift tolerated).` });
   const open = await ctx.deps.store.select('positions', { where: { status: 'open' } });
   const openOrders = bs.open;
   for (const p of open) {

@@ -83,7 +83,7 @@ describe('Hard limits that are in the spec but not in the plan table', () => {
     expect(buyOrders(s)).toHaveLength(1);
   });
 
-  it('LIMIT-06 total invested never above 75%, and per-stock never above 7%', () => {
+  it('LIMIT-06 total invested never above its cap (75% by default, 90% at most), and per-stock never above 9% at most (7% by default)', () => {
     const acct = { accountNumber: 'PA1', equity: 100_000, cash: 30_000, buyingPower: 1e6, lastEquity: 100_000 };
     const pos = (v: number) => [{ symbol: 'ZZZ', qty: 1, avgEntryPrice: v, marketValue: v, currentPrice: v }];
     // 72% already invested: only 3% (not 7%) may be added
@@ -93,9 +93,12 @@ describe('Hard limits that are in the spec but not in the plan table', () => {
     // pending buys count as invested
     const p = sizeBuy({ account: acct, positions: pos(60_000), pending: { total: 15_000, bySymbol: new Map() }, symbol: 'X', price: 50, settings: DEFAULT_SETTINGS, trustMultiplier: 1 });
     expect(p.qty).toBe(0);
-    // an email can tighten but the cap math never exceeds 7% even with a 10% setting injected
+    // the default stays 7%; an email may raise it to 9% at most, and the cap math never exceeds 9% even with a 10% setting injected
+    const dflt = sizeBuy({ account: { ...acct, cash: 100_000 }, positions: [], pending: { total: 0, bySymbol: new Map() }, symbol: 'X', price: 50, settings: DEFAULT_SETTINGS, trustMultiplier: 1 });
+    expect(dflt.notional).toBeLessThanOrEqual(7_000);
     const big = sizeBuy({ account: { ...acct, cash: 100_000 }, positions: [], pending: { total: 0, bySymbol: new Map() }, symbol: 'X', price: 50, settings: { ...DEFAULT_SETTINGS, buyPct: 10 }, trustMultiplier: 1 });
-    expect(big.notional).toBeLessThanOrEqual(7_000);
+    expect(big.notional).toBeLessThanOrEqual(9_000);
+    expect(big.notional).toBeGreaterThan(dflt.notional);
     // low-trust sources get smaller positions
     const low = sizeBuy({ account: { ...acct, cash: 100_000 }, positions: [], pending: { total: 0, bySymbol: new Map() }, symbol: 'X', price: 50, settings: DEFAULT_SETTINGS, trustMultiplier: 0.4 });
     expect(low.notional).toBeLessThan(big.notional);

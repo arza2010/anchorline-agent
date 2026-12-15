@@ -1,11 +1,15 @@
 import type { DateStr } from './types';
 
-/** Absolute ceilings from the build spec. Emails may tighten settings, never loosen past these. */
+/**
+ * Absolute ceilings. Emails may move a setting anywhere between its default and these, never past them.
+ * The defaults stay at 7% per stock and 75% invested; the owner allowed email to loosen those two a little (to 9% and 90%).
+ * The 10% rule (positionHardPct), the 9.5% trim trigger, the stop loss, the day-loss halt and the hold period are unchanged.
+ */
 export const HARD = {
   positionHardPct: 10,
-  buyPctMax: 7,
+  buyPctMax: 9,
   trimTriggerMax: 9.5,
-  investedMax: 75,
+  investedMax: 90,
   stopLossMax: 4,
   dayLossHaltMax: 3,
   newsAgeHoursMax: 18,
@@ -80,6 +84,9 @@ export type Change =
 
 export interface ApplyResult { settings: Settings; applied: string[]; refused: { change: Change; reason: string }[] }
 
+/** A smaller per-stock size trims earlier: the trim trigger keeps the same proportion to the size as the default (9.5 to 7). */
+const TRIM_RATIO = 9.5 / 7;
+
 const TIGHTEN: Record<string, { ceiling: number; direction: 'max' | 'min'; label: string }> = {
   buyPct: { ceiling: HARD.buyPctMax, direction: 'max', label: 'position size per stock' },
   maxInvestedPct: { ceiling: HARD.investedMax, direction: 'max', label: 'total invested' },
@@ -110,11 +117,11 @@ export function applyChanges(prev: Settings, changes: Change[], ctx: { now: stri
         if (!Number.isFinite(v) || v <= 0) { refused.push({ change: c, reason: `${rule.label}: ${v} is not a valid number` }); break; }
         const loosens = rule.direction === 'max' ? v > rule.ceiling : v < rule.ceiling;
         if (loosens) {
-          refused.push({ change: c, reason: `${rule.label} of ${v} is looser than the built-in limit (${rule.direction === 'max' ? 'at most' : 'at least'} ${rule.ceiling}). Built-in limits can be tightened by email but not loosened.` });
+          refused.push({ change: c, reason: `${rule.label} of ${v} is beyond what this system allows (${rule.direction === 'max' ? 'at most' : 'at least'} ${rule.ceiling}). Anything between the default and ${rule.ceiling} can be set by email.` });
           break;
         }
         (s as unknown as Record<string, number>)[c.key] = v;
-        if (c.key === 'buyPct') s.trimTriggerPct = Math.min(s.trimTriggerPct, +(v * (HARD.trimTriggerMax / HARD.buyPctMax)).toFixed(2));
+        if (c.key === 'buyPct') s.trimTriggerPct = Math.min(s.trimTriggerPct, +(v * TRIM_RATIO).toFixed(2));
         applied.push(`${rule.label} set to ${v}${c.key.endsWith('Pct') ? '%' : ''}.`);
         break;
       }

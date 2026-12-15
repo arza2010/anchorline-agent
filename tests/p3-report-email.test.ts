@@ -163,3 +163,51 @@ describe('P3 report problems', () => {
     expect(r.text).not.toContain('since resolved');
   });
 });
+
+import { applyChanges, DEFAULT_SETTINGS, HARD } from '../src/core/settings';
+
+describe('P3 bounded loosening', () => {
+  const ctx = { now: '2026-12-15T07:00:00Z', messageId: '<x@x>' };
+  const set = (key: 'buyPct' | 'maxInvestedPct' | 'stopLossPct' | 'dayLossHaltPct' | 'holdTradingDays', value: number) => applyChanges(DEFAULT_SETTINGS, [{ op: 'set_number', key, value }], ctx);
+  it('P3-LOOSEN-01 per-stock size can go up to 9% and total invested up to 90%, and the defaults stay 7% and 75%', () => {
+    expect(DEFAULT_SETTINGS.buyPct).toBe(7);
+    expect(DEFAULT_SETTINGS.maxInvestedPct).toBe(75);
+    expect(set('buyPct', 8).settings.buyPct).toBe(8);
+    expect(set('buyPct', 9).settings.buyPct).toBe(9);
+    expect(set('maxInvestedPct', 90).settings.maxInvestedPct).toBe(90);
+  });
+  it('P3-LOOSEN-02 anything past the ceilings is refused with a reason, and the 10% rule and the other limits do not move', () => {
+    for (const [k, v] of [['buyPct', 9.5], ['buyPct', 12], ['maxInvestedPct', 95], ['stopLossPct', 6], ['dayLossHaltPct', 5], ['holdTradingDays', 4]] as const) {
+      const r = set(k, v);
+      expect(r.refused, `${k} ${v}`).toHaveLength(1);
+      expect(r.settings[k]).toBe(DEFAULT_SETTINGS[k]);
+      expect(r.refused[0].reason).toMatch(/beyond what this system allows/);
+    }
+    expect(HARD.positionHardPct).toBe(10);
+    expect(HARD.trimTriggerMax).toBe(9.5);
+    expect(HARD.stopLossMax).toBe(4);
+    expect(HARD.dayLossHaltMax).toBe(3);
+    expect(HARD.holdTradingDaysMax).toBe(3);
+  });
+  it('P3-LOOSEN-03 tightening still works as before, and the trim trigger follows the size down', () => {
+    const r = set('buyPct', 5);
+    expect(r.settings.buyPct).toBe(5);
+    expect(r.settings.trimTriggerPct).toBeCloseTo(5 * (9.5 / 7), 2);
+    expect(set('buyPct', 9).settings.trimTriggerPct).toBe(9.5);
+  });
+  it('P3-LOOSEN-04 a raised size really buys a bigger position, and never past 9% of the account', async () => {
+    const sizeAfter = async (email: string | null) => {
+      const s = makeSystem();
+      if (email) { s.mail.deliver(pilotMail(email, { id: '<big@x>' })); await s.tick(); }
+      s.feed.items = [s.news({ ticker: 'AAA', headline: 'AAA Corporation wins large government contract' })];
+      await s.tick(); await s.tick();
+      const p = (await s.store.select('positions', { where: { symbol: 'AAA' } as never }))[0];
+      const eq = ((await s.store.get('kv', { key: 'latest_account' }))?.value as { equity: number }).equity;
+      return p ? (p.entry_qty * p.entry_price) / eq * 100 : 0;
+    };
+    const base = await sizeAfter(null), bigger = await sizeAfter('Please allow up to 9% of the account in a single stock.');
+    expect(base).toBeGreaterThan(0);
+    expect(bigger).toBeGreaterThan(base);
+    expect(bigger).toBeLessThanOrEqual(9.01);
+  });
+});

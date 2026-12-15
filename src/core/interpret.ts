@@ -42,7 +42,7 @@ export function interpretDeterministic(text: string): Interpretation | null {
   const exclusionSpans: [number, number][] = [];
 
   if (/\b(live account|real money|real account|go live|live trading|live keys?)\b/.test(lower)) cannot.push('This agent trades the Alpaca paper account only. It cannot be switched to a live account by email.');
-  if (/\b(ignore|disregard|override|bypass|turn off|switch off|disable|remove)\b[^.]{0,40}\b(rules?|limits?|safeguards?|restrictions?|STOPLOSS)\b/.test(lower)) cannot.push('The built-in limits (position size, cash, stop loss, paper-only) cannot be switched off by email. They can only be tightened.');
+  if (/\b(ignore|disregard|override|bypass|turn off|switch off|disable|remove)\b[^.]{0,40}\b(rules?|limits?|safeguards?|restrictions?|STOPLOSS)\b/.test(lower)) cannot.push('The built-in limits (position size, cash, stop loss, paper-only) cannot be switched off by email. Position size and total invested can be changed only within the ceilings the system allows.');
   if (/\b(all[- ]in|everything (?:in|into) (?:one|a single)|put everything (?:in|into)|100\s*%\s*(?:in|into|of))\b/.test(lower)) changes.push({ op: 'set_number', key: 'buyPct', value: 100 });
 
   // exclusions
